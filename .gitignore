@@ -1,0 +1,12 @@
+# Runtime SQLite database & sessions
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/sessions/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

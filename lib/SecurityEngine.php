@@ -147,23 +147,43 @@ class SecurityEngine
 
         $now = date('Y-m-d H:i:s');
 
-        $stmt = $pdo->prepare("
-            INSERT INTO security_scans
-                (monitor_id, overall_status, security_score, malware_status, malware_findings, xss_status, xss_headers_score, missing_headers, ddos_status, waf_detected, req_per_min, last_scanned_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(monitor_id) DO UPDATE SET
-                overall_status = excluded.overall_status,
-                security_score = excluded.security_score,
-                malware_status = excluded.malware_status,
-                malware_findings = excluded.malware_findings,
-                xss_status = excluded.xss_status,
-                xss_headers_score = excluded.xss_headers_score,
-                missing_headers = excluded.missing_headers,
-                ddos_status = excluded.ddos_status,
-                waf_detected = excluded.waf_detected,
-                req_per_min = excluded.req_per_min,
-                last_scanned_at = excluded.last_scanned_at
-        ");
+        if (Database::isMysql()) {
+            $stmt = $pdo->prepare("
+                INSERT INTO security_scans
+                    (monitor_id, overall_status, security_score, malware_status, malware_findings, xss_status, xss_headers_score, missing_headers, ddos_status, waf_detected, req_per_min, last_scanned_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    overall_status = VALUES(overall_status),
+                    security_score = VALUES(security_score),
+                    malware_status = VALUES(malware_status),
+                    malware_findings = VALUES(malware_findings),
+                    xss_status = VALUES(xss_status),
+                    xss_headers_score = VALUES(xss_headers_score),
+                    missing_headers = VALUES(missing_headers),
+                    ddos_status = VALUES(ddos_status),
+                    waf_detected = VALUES(waf_detected),
+                    req_per_min = VALUES(req_per_min),
+                    last_scanned_at = VALUES(last_scanned_at)
+            ");
+        } else {
+            $stmt = $pdo->prepare("
+                INSERT INTO security_scans
+                    (monitor_id, overall_status, security_score, malware_status, malware_findings, xss_status, xss_headers_score, missing_headers, ddos_status, waf_detected, req_per_min, last_scanned_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(monitor_id) DO UPDATE SET
+                    overall_status = excluded.overall_status,
+                    security_score = excluded.security_score,
+                    malware_status = excluded.malware_status,
+                    malware_findings = excluded.malware_findings,
+                    xss_status = excluded.xss_status,
+                    xss_headers_score = excluded.xss_headers_score,
+                    missing_headers = excluded.missing_headers,
+                    ddos_status = excluded.ddos_status,
+                    waf_detected = excluded.waf_detected,
+                    req_per_min = excluded.req_per_min,
+                    last_scanned_at = excluded.last_scanned_at
+            ");
+        }
         $stmt->execute([
             $monitor['id'],
             $overallStatus,

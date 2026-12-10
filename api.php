@@ -80,9 +80,12 @@ try {
                     t.updated_at DESC
             ")->fetchAll();
 
-            // Chart data: average response time over recent hours
+            // Chart data: average response time over recent hours (MySQL & SQLite compatible)
+            $bucketExpr = Database::isMysql()
+                ? "DATE_FORMAT(checked_at, '%Y-%m-%d %H:00')"
+                : "substr(checked_at, 1, 13) || ':00'";
             $chartRows = $pdo->query("
-                SELECT substr(checked_at, 1, 13) || ':00' AS bucket,
+                SELECT {$bucketExpr} AS bucket,
                        ROUND(AVG(response_time_ms)) AS avg_ms,
                        SUM(CASE WHEN status = 'up' THEN 1 ELSE 0 END) AS up_count,
                        SUM(CASE WHEN status = 'down' THEN 1 ELSE 0 END) AS down_count

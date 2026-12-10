@@ -1,8 +1,10 @@
-# Runtime SQLite database & sessions
+# Runtime SQLite database, sessions & server secrets
 data/*.sqlite
 data/*.sqlite-wal
 data/*.sqlite-shm
 data/sessions/
+config/env.php
+.env
 
 # OS & editor files
 .DS_Store

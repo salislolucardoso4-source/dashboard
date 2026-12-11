@@ -281,22 +281,27 @@ try {
             Auth::requireRole($pdo, ['admin', 'developer']);
             $id = !empty($body['id']) ? (int) $body['id'] : null;
             $domain = trim((string) ($body['domain'] ?? ''));
+            $emailAddress = trim((string) ($body['email_address'] ?? ''));
+            $webmailUrl = trim((string) ($body['webmail_url'] ?? ''));
             $mailHost = trim((string) ($body['mail_host'] ?? ''));
-            $smtpPort = (int) ($body['smtp_port'] ?? 587);
+            $smtpPort = (int) ($body['smtp_port'] ?? 465);
             $imapPort = (int) ($body['imap_port'] ?? 993);
             $pop3Port = (int) ($body['pop3_port'] ?? 995);
             $notes = trim((string) ($body['notes'] ?? ''));
 
+            if ($domain === '' && str_contains($emailAddress, '@')) {
+                $domain = substr(strrchr($emailAddress, '@'), 1);
+            }
             if ($domain === '' || $mailHost === '') {
                 Auth::jsonError('Domain and Mail Host are required.', 422);
             }
 
             if ($id) {
-                $stmt = $pdo->prepare('UPDATE email_monitors SET domain = ?, mail_host = ?, smtp_port = ?, imap_port = ?, pop3_port = ?, notes = ? WHERE id = ?');
-                $stmt->execute([$domain, $mailHost, $smtpPort, $imapPort, $pop3Port, $notes, $id]);
+                $stmt = $pdo->prepare('UPDATE email_monitors SET domain = ?, email_address = ?, webmail_url = ?, mail_host = ?, smtp_port = ?, imap_port = ?, pop3_port = ?, notes = ? WHERE id = ?');
+                $stmt->execute([$domain, $emailAddress ?: null, $webmailUrl ?: null, $mailHost, $smtpPort, $imapPort, $pop3Port, $notes, $id]);
             } else {
-                $stmt = $pdo->prepare('INSERT INTO email_monitors (domain, mail_host, smtp_port, imap_port, pop3_port, notes) VALUES (?, ?, ?, ?, ?, ?)');
-                $stmt->execute([$domain, $mailHost, $smtpPort, $imapPort, $pop3Port, $notes]);
+                $stmt = $pdo->prepare('INSERT INTO email_monitors (domain, email_address, webmail_url, mail_host, smtp_port, imap_port, pop3_port, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$domain, $emailAddress ?: null, $webmailUrl ?: null, $mailHost, $smtpPort, $imapPort, $pop3Port, $notes]);
                 $id = (int) $pdo->lastInsertId();
             }
 

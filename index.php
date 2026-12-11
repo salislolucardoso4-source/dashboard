@@ -648,12 +648,13 @@ Database::getConnection();
                                     <!-- Header -->
                                     <div class="flex items-start justify-between gap-3">
                                         <div>
-                                            <div class="flex items-center gap-2">
+                                            <div class="flex items-center gap-2 flex-wrap">
                                                 <span class="w-2.5 h-2.5 rounded-full"
                                                       :class="em.status === 'healthy' ? 'bg-emerald-500' : em.status === 'warning' ? 'bg-amber-400' : 'bg-rose-500 status-dot-pulse'"></span>
-                                                <h4 class="text-sm font-bold text-white font-mono-code" x-text="em.domain"></h4>
+                                                <h4 class="text-sm font-bold text-white font-mono-code" x-text="em.email_address || em.domain"></h4>
+                                                <span x-show="em.email_address" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">WEBMAIL</span>
                                             </div>
-                                            <p class="text-xs text-slate-400 mt-0.5 font-mono-code" x-text="`Host: ${em.mail_host}`"></p>
+                                            <p class="text-xs text-slate-400 mt-0.5 font-mono-code" x-text="`Host: ${em.mail_host} (${em.domain})`"></p>
                                         </div>
                                         <div class="text-right">
                                             <div class="text-lg font-bold font-mono-code"
@@ -679,7 +680,7 @@ Database::getConnection();
                                         </div>
                                     </div>
 
-                                    <!-- Ports -->
+                                    <!-- Ports & Webmail -->
                                     <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-mono-code">
                                         <span class="px-2.5 py-1 rounded-lg border"
                                               :class="em.smtp_open ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-300'"
@@ -690,6 +691,9 @@ Database::getConnection();
                                         <span class="px-2.5 py-1 rounded-lg border"
                                               :class="em.pop3_open ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-400'"
                                               x-text="`POP3:${em.pop3_port} ${em.pop3_open ? 'OPEN' : 'CLOSED'}`"></span>
+                                        <span x-show="em.webmail_url" class="px-2.5 py-1 rounded-lg border"
+                                              :class="em.webmail_status === 'up' ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300' : em.webmail_status === 'down' ? 'bg-rose-500/10 border-rose-500/30 text-rose-300' : 'bg-slate-800 border-slate-700 text-slate-400'"
+                                              x-text="`WEBMAIL ${(em.webmail_status || 'unknown').toUpperCase()}${em.webmail_latency_ms ? ' ('+em.webmail_latency_ms+'ms)' : ''}`"></span>
                                     </div>
 
                                     <!-- Record Preview -->
@@ -703,7 +707,10 @@ Database::getConnection();
                                 <!-- Footer Actions -->
                                 <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
                                     <span class="text-[11px] text-slate-500 font-mono-code" x-text="`${t('checkedPrefix')}: ${formatTime(em.last_checked_at)}`"></span>
-                                    <div class="flex items-center gap-1.5">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <a x-show="em.webmail_url" :href="em.webmail_url" target="_blank" rel="noopener noreferrer"
+                                           class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 transition"
+                                           x-text="t('btnOpenWebmail')"></a>
                                         <button x-show="canManageMonitors()" @click="checkEmail(em.id)" :disabled="checkingIds['e_'+em.id]"
                                                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500/20 text-cyan-300 transition"
                                                 x-text="checkingIds['e_'+em.id] ? t('checking') : t('btnCheckLive')"></button>
@@ -1207,13 +1214,25 @@ Database::getConnection();
             <form @submit.prevent="saveEmail" class="space-y-4 text-xs">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
+                        <label class="block text-slate-400 mb-1" x-text="t('labelEmailAccount')"></label>
+                        <input type="text" x-model="emailModal.form.email_address" placeholder="admin@salisdev.com"
+                               class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono-code">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1" x-text="t('labelWebmailUrl')"></label>
+                        <input type="url" x-model="emailModal.form.webmail_url" placeholder="https://verona.sg.domainesia.com:2096"
+                               class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono-code">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
                         <label class="block text-slate-400 mb-1" x-text="t('labelEmailDomain')"></label>
-                        <input type="text" x-model="emailModal.form.domain" required placeholder="company.com"
+                        <input type="text" x-model="emailModal.form.domain" required placeholder="salisdev.com"
                                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono-code">
                     </div>
                     <div>
                         <label class="block text-slate-400 mb-1" x-text="t('labelMailHost')"></label>
-                        <input type="text" x-model="emailModal.form.mail_host" required placeholder="mail.company.com"
+                        <input type="text" x-model="emailModal.form.mail_host" required placeholder="mail.salisdev.com"
                                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono-code">
                     </div>
                 </div>

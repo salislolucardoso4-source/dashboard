@@ -57,7 +57,6 @@ class Database
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
             self::$instance = $pdo;
-            self::migrateMysql($pdo);
         } else {
             self::$driver = 'sqlite';
             $dataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'data';
@@ -71,13 +70,53 @@ class Database
             $pdo->exec('PRAGMA foreign_keys = ON;');
             $pdo->exec('PRAGMA journal_mode = WAL;');
             self::$instance = $pdo;
-            self::migrateSqlite($pdo);
         }
 
+        self::migrate($pdo);
+        self::upgradeSchema($pdo);
         self::seedIfEmpty($pdo);
         self::seedSecurityIfEmpty($pdo);
 
         return self::$instance;
+    }
+
+    private static function migrate(PDO $pdo): void
+    {
+        if (self::isMysql()) {
+            self::migrateMysql($pdo);
+        } else {
+            self::migrateSqlite($pdo);
+        }
+    }
+
+    private static function upgradeSchema(PDO $pdo): void
+    {
+        $newCols = [
+            'email_address'      => self::isMysql() ? 'VARCHAR(190) NULL' : 'TEXT NULL',
+            'webmail_url'        => self::isMysql() ? 'VARCHAR(500) NULL' : 'TEXT NULL',
+            'webmail_status'     => self::isMysql() ? "VARCHAR(20) DEFAULT 'unknown'" : "TEXT DEFAULT 'unknown'",
+            'webmail_http_code'  => self::isMysql() ? 'INT NULL' : 'INTEGER NULL',
+            'webmail_latency_ms' => self::isMysql() ? 'INT NULL' : 'INTEGER NULL',
+        ];
+
+        $existing = [];
+        if (self::isMysql()) {
+            $rows = $pdo->query('SHOW COLUMNS FROM email_monitors')->fetchAll();
+            foreach ($rows as $r) {
+                $existing[$r['Field']] = true;
+            }
+        } else {
+            $rows = $pdo->query('PRAGMA table_info(email_monitors)')->fetchAll();
+            foreach ($rows as $r) {
+                $existing[$r['name']] = true;
+            }
+        }
+
+        foreach ($newCols as $col => $def) {
+            if (!isset($existing[$col])) {
+                $pdo->exec("ALTER TABLE email_monitors ADD COLUMN {$col} {$def}");
+            }
+        }
     }
 
     private static function migrateMysql(PDO $pdo): void

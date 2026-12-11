@@ -204,6 +204,15 @@ class MonitorEngine
         [$imapOpen] = self::probePort($mailHost, $imapPort, 3);
         [$pop3Open] = self::probePort($mailHost, $pop3Port, 3);
 
+        // 5. Webmail HTTP/HTTPS check (optional)
+        $webmailUrl = trim((string) ($emailMonitor['webmail_url'] ?? ''));
+        $webmailStatus = 'unknown';
+        $webmailHttpCode = null;
+        $webmailLatency = null;
+        if ($webmailUrl !== '') {
+            [$webmailStatus, $webmailHttpCode, $webmailLatency] = self::probeWebmail($webmailUrl);
+        }
+
         // Deliverability score (0-100)
         $score = 0;
         if ($mxStatus) {
@@ -222,9 +231,9 @@ class MonitorEngine
             $score += 10;
         }
 
-        if ($score >= 80 && $mxStatus && $smtpOpen) {
+        if ($score >= 80 && $mxStatus && $smtpOpen && ($webmailUrl === '' || $webmailStatus === 'up')) {
             $status = 'healthy';
-        } elseif ($score >= 45 && ($mxStatus || $smtpOpen)) {
+        } elseif ($score >= 45 && ($mxStatus || $smtpOpen || $webmailStatus === 'up')) {
             $status = 'warning';
         } else {
             $status = 'critical';
@@ -235,7 +244,9 @@ class MonitorEngine
             UPDATE email_monitors
             SET status = ?, mx_status = ?, mx_records = ?, spf_status = ?, spf_record = ?,
                 dmarc_status = ?, dmarc_record = ?, smtp_open = ?, smtp_latency_ms = ?,
-                imap_open = ?, pop3_open = ?, deliverability_score = ?, last_checked_at = ?
+                imap_open = ?, pop3_open = ?, deliverability_score = ?,
+                webmail_status = ?, webmail_http_code = ?, webmail_latency_ms = ?,
+                last_checked_at = ?
             WHERE id = ?
         ");
         $stmt->execute([
@@ -251,6 +262,9 @@ class MonitorEngine
             $imapOpen ? 1 : 0,
             $pop3Open ? 1 : 0,
             $score,
+            $webmailStatus,
+            $webmailHttpCode,
+            $webmailLatency,
             $now,
             $emailMonitor['id'],
         ]);
@@ -273,5 +287,36 @@ class MonitorEngine
             return [true, $ms];
         }
         return [false, null];
+    }
+
+    private static function probeWebmail(string $url): array
+    {
+        if (!preg_match('#^https?://#i', $url)) {
+            $url = 'https://' . $url;
+        }
+        $start = microtime(true);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 5,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 8,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_USERAGENT => 'SalisMonitoring-Webmail/1.0 (+PHP8)',
+            CURLOPT_NOBODY => true,
+        ]);
+        curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        $ms = (int) round((microtime(true) - $start) * 1000);
+
+        // cPanel Webmail (:2096) returns 200 or 401/302 when reachable and healthy
+        if ($err === '' && $httpCode > 0 && $httpCode < 500) {
+            return ['up', $httpCode, $ms];
+        }
+        return ['down', $httpCode ?: null, $ms];
     }
 }

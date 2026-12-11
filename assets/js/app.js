@@ -592,6 +592,8 @@ function dashboardApp() {
             this.emailModal.form = em ? {
                 id: em.id,
                 domain: em.domain,
+                email_address: em.email_address || '',
+                webmail_url: em.webmail_url || '',
                 mail_host: em.mail_host,
                 smtp_port: em.smtp_port,
                 imap_port: em.imap_port,
@@ -600,12 +602,14 @@ function dashboardApp() {
                 check_now: false,
             } : {
                 id: null,
-                domain: '',
-                mail_host: '',
-                smtp_port: 587,
+                domain: 'salisdev.com',
+                email_address: '',
+                webmail_url: 'https://verona.sg.domainesia.com:2096',
+                mail_host: 'mail.salisdev.com',
+                smtp_port: 465,
                 imap_port: 993,
                 pop3_port: 995,
-                notes: '',
+                notes: 'cPanel Webmail (Roundcube)',
                 check_now: true,
             };
             this.emailModal.open = true;
